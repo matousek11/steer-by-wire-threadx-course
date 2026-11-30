@@ -362,7 +362,7 @@ VOID ipLinkCheckEntry(ULONG ini)
 		ULONG actual_status;
 		UINT ret;
 
-		ret = nx_ip_interface_status_check(&NetXDuoEthIpInstance, 0, NX_IP_LINK_ENABLED, &actual_status, 10);
+		ret = nx_ip_interface_status_check(&NetXDuoEthIpInstance, 0, NX_IP_LINK_ENABLED, &actual_status, APP_TICKS_PER_SECOND / 10);
 
 		if (ret == TX_SUCCESS && actual_status == NX_IP_LINK_ENABLED)
 		{
@@ -370,7 +370,7 @@ VOID ipLinkCheckEntry(ULONG ini)
 		}
 
 
-		tx_thread_sleep(100);
+		tx_thread_sleep(APP_TICKS_PER_SECOND);
 	}
 }
 /* USER CODE END 1 */

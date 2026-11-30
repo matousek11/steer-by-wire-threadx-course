@@ -34,6 +34,7 @@ extern "C" {
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include "tx_api.h"
 
 /* USER CODE END Includes */
 
@@ -44,6 +45,13 @@ extern "C" {
 
 /* Exported constants --------------------------------------------------------*/
 /* USER CODE BEGIN EC */
+/* ThreadX tick rate used by application code. Must match TX_TIMER_TICKS_PER_SECOND
+   set in CubeMX (ThreadX settings), which also configures SysTick. */
+#define APP_TICKS_PER_SECOND             1000U
+
+#if !defined(TX_TIMER_TICKS_PER_SECOND) || (TX_TIMER_TICKS_PER_SECOND != APP_TICKS_PER_SECOND)
+#error "APP_TICKS_PER_SECOND does not match TX_TIMER_TICKS_PER_SECOND (set the same value in CubeMX)"
+#endif
 
 /* USER CODE END EC */
 

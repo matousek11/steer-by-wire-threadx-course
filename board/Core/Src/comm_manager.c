@@ -1,10 +1,11 @@
 #include "comm_manager.h"
 #include "udp_link.h"
 #include "encoder_driver.h"
+#include "main.h"
 #include <stdio.h>
 
-/* Loop period in ThreadX ticks (1 tick = 10 ms, 100 ticks = 1 s). */
-#define COMM_MANAGER_LOOP_PERIOD         5
+/* Loop period in ThreadX ticks (50 ms). */
+#define COMM_MANAGER_LOOP_PERIOD         (APP_TICKS_PER_SECOND / 20)
 
 VOID comm_manager_thread_entry(ULONG input)
 {

@@ -157,15 +157,21 @@ void fx_app_thread_entry(ULONG thread_input)
   UINT ret;
   FX_FILE file;
   ret = fx_file_create(&sdio_disk, "test.txt");
+  printf("SD test: create 0x%02X\n", ret); /* 0x0B (FX_ALREADY_CREATED) is fine */
 
   ret = fx_file_open(&sdio_disk, &file, "test.txt", FX_OPEN_FOR_WRITE);
+  printf("SD test: open 0x%02X\n", ret);
 
   if (ret == TX_SUCCESS)
   {
 	  ret = fx_file_write(&file, (VOID *) "Hello from PSR Exercise.\n", 25);
+	  printf("SD test: write 0x%02X\n", ret);
 
-	  fx_file_close(&file);
-	  fx_media_flush(&sdio_disk);
+	  ret = fx_file_close(&file);
+	  printf("SD test: close 0x%02X\n", ret);
+
+	  ret = fx_media_flush(&sdio_disk);
+	  printf("SD test: flush 0x%02X\n", ret);
   }
 
   while (1)

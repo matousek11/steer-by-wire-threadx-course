@@ -60,6 +60,8 @@
 #define NX_USER_H
 
 /* USER CODE BEGIN 1 */
+/* FTP server thread runs with low priority so it never delays the control/comm threads */
+#define NX_FTP_SERVER_PRIORITY              20
 
 /* USER CODE END 1 */
 

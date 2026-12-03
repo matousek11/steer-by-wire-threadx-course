@@ -1,8 +1,8 @@
 #include "motor_driver.h"
 #include "main.h" /* to get TIM2 from HAL */
 
-static INT motor_pwm;
-static UINT motor_initialized;
+static INT motor_pwm = 0;
+static UINT motor_initialized = TX_FALSE;
 
 
 UINT motor_driver_initialize(VOID)

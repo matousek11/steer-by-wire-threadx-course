@@ -131,7 +131,7 @@ void fx_app_thread_entry(ULONG thread_input)
   /* USER CODE BEGIN fx_app_thread_entry 0 */
   tx_semaphore_create(&sdMountDone, "SD mount done", 0);
 
-  tx_thread_sleep(100);
+  tx_thread_sleep(APP_TICKS_PER_SECOND);
   /* USER CODE END fx_app_thread_entry 0 */
 
   /* Open the SD disk driver */
@@ -144,7 +144,7 @@ void fx_app_thread_entry(ULONG thread_input)
 	  printf("Media open error.\n");
     while(1)
     {
-    	tx_thread_sleep(100);
+    	tx_thread_sleep(APP_TICKS_PER_SECOND);
     }
     /* USER CODE END SD open error */
   }
@@ -170,7 +170,7 @@ void fx_app_thread_entry(ULONG thread_input)
 
   while (1)
   {
-	  tx_thread_sleep(100);
+	  tx_thread_sleep(APP_TICKS_PER_SECOND);
   }
 
   /* USER CODE END fx_app_thread_entry 1 */

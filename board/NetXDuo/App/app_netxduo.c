@@ -213,7 +213,7 @@ UINT MX_NetXDuo_Init(VOID *memory_ptr)
   }
 
   /* USER CODE BEGIN MX_NetXDuo_Init */
-#if IS_SENDER_BOARD
+#if !IS_SENDER_BOARD
   if (tx_byte_allocate(byte_pool, (VOID **) &pointer, 2*NX_APP_THREAD_STACK_SIZE, TX_NO_WAIT) != TX_SUCCESS)
   {
 
@@ -265,7 +265,7 @@ static VOID nx_app_thread_entry (ULONG thread_input)
 	ret = tx_semaphore_get(&sdMountDone, TX_WAIT_FOREVER);
 	if (ret == TX_SUCCESS)
 	{
-#if IS_SENDER_BOARD
+#if !IS_SENDER_BOARD
 		// FTP server runs only on the sender board, its priority is NX_FTP_SERVER_PRIORITY (nx_user.h)
 		ret =  nx_ftp_server_create(&ftpServer, "FTP Server Instance", &NetXDuoEthIpInstance,
 										  &sdio_disk, ftpServerStack, 2*NX_APP_THREAD_STACK_SIZE, &NxAppPool,

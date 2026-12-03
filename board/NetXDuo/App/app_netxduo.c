@@ -213,12 +213,14 @@ UINT MX_NetXDuo_Init(VOID *memory_ptr)
   }
 
   /* USER CODE BEGIN MX_NetXDuo_Init */
+#if !IS_SENDER_BOARD
   if (tx_byte_allocate(byte_pool, (VOID **) &pointer, 2*NX_APP_THREAD_STACK_SIZE, TX_NO_WAIT) != TX_SUCCESS)
   {
 
 	  return TX_POOL_ERROR;
   }
   ftpServerStack = pointer;
+#endif
 
   if (tx_byte_allocate(byte_pool, (VOID **) &pointer, 2*NX_APP_THREAD_STACK_SIZE, TX_NO_WAIT) != TX_SUCCESS)
   {
@@ -263,22 +265,21 @@ static VOID nx_app_thread_entry (ULONG thread_input)
 	ret = tx_semaphore_get(&sdMountDone, TX_WAIT_FOREVER);
 	if (ret == TX_SUCCESS)
 	{
-		// create the FTP server
+#if !IS_SENDER_BOARD
+		// FTP server runs only on the sender board, its priority is NX_FTP_SERVER_PRIORITY (nx_user.h)
 		ret =  nx_ftp_server_create(&ftpServer, "FTP Server Instance", &NetXDuoEthIpInstance,
 										  &sdio_disk, ftpServerStack, 2*NX_APP_THREAD_STACK_SIZE, &NxAppPool,
 										  ftpLogin, ftpLogout);
 
-		if (ret != TX_SUCCESS)
+		if (ret != NX_SUCCESS)
 		{
-		  printf("FTP server create error. %02X\n", ret);
-
+			printf("FTP server create error. %02X\n", ret);
 		}
-
-		// start the ftp server
-		if (nx_ftp_server_start(&ftpServer) == NX_SUCCESS)
+		else if (nx_ftp_server_start(&ftpServer) == NX_SUCCESS)
 		{
 			printf("FTP server started.\n");
 		}
+#endif
 
 		// create webserver
 		ret = nx_web_http_server_create(&httpServer, "HTTP server", &NetXDuoEthIpInstance, HTTP_SERVER_PORT,

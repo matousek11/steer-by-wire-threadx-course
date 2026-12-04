@@ -28,6 +28,10 @@
 #include "nx_web_http_server.h"
 #include "main.h"
 #include "udp_link.h"
+#include "telemetry.h"
+#include "pid_params.h"
+#include <stdlib.h>
+#include <string.h>
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -40,6 +44,14 @@
 #define HTTP_SERVER_PORT			80
 #define IP_LINK_CHECK_THREAD_STACK_SIZE			1024
 #define IP_LINK_CHECK_THREAD_PRIORITY			12
+
+/* The HTTP server has its own pool of 16 packets, so a busy web page can never
+   take the packets the UDP link needs (it uses NxAppPool). */
+#define HTTP_PACKET_POOL_SIZE			((DEFAULT_PAYLOAD_SIZE + sizeof(NX_PACKET)) * 16)
+
+/* Responses are sent in pieces of this size, one packet each, so even the whole
+   history (24 KB) goes through the small pool: packets are reused as they are sent. */
+#define HTTP_RESPONSE_PIECE_SIZE		1024U
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -61,6 +73,14 @@ extern FX_MEDIA        sdio_disk;
 
 NX_WEB_HTTP_SERVER httpServer;
 CHAR *httpServerStack;
+NX_PACKET_POOL httpPacketPool;
+
+/* Body of one /data response, filled from the telemetry (only the HTTP server thread uses it). */
+static struct
+{
+    INT first_seq;
+    telemetry_sample_t samples[TELEMETRY_BUFFER_SIZE];
+} telemetryResponse;
 
 static NX_WEB_HTTP_SERVER_MIME_MAP app_mime_maps[] =
 {
@@ -80,6 +100,10 @@ UINT ftpLogin(struct NX_FTP_SERVER_STRUCT *ftp_server_ptr, ULONG client_ip_addre
 UINT ftpLogout(struct NX_FTP_SERVER_STRUCT *ftp_server_ptr, ULONG client_ip_address, UINT client_port, CHAR *name, CHAR *password, CHAR *extra_info);
 UINT http_request_notify(NX_WEB_HTTP_SERVER *server_ptr, UINT request_type, CHAR *resource, NX_PACKET *packet_ptr);
 VOID ipLinkCheckEntry(ULONG ini);
+static UINT http_send_telemetry(NX_WEB_HTTP_SERVER *server_ptr, NX_PACKET *request_ptr);
+static UINT http_handle_pid(NX_WEB_HTTP_SERVER *server_ptr, UINT request_type, NX_PACKET *request_ptr);
+static UINT http_send_response(NX_WEB_HTTP_SERVER *server_ptr, CHAR *status, const VOID *body, UINT body_size);
+static UINT http_query_get(NX_PACKET *request_ptr, const CHAR *prefix, CHAR *value, UINT value_size);
 /* USER CODE END PFP */
 
 /**
@@ -229,6 +253,18 @@ UINT MX_NetXDuo_Init(VOID *memory_ptr)
   }
   httpServerStack = pointer;
 
+  if (tx_byte_allocate(byte_pool, (VOID **) &pointer, HTTP_PACKET_POOL_SIZE, TX_NO_WAIT) != TX_SUCCESS)
+  {
+      return TX_POOL_ERROR;
+  }
+
+  ret = nx_packet_pool_create(&httpPacketPool, "HTTP server pool", DEFAULT_PAYLOAD_SIZE, pointer, HTTP_PACKET_POOL_SIZE);
+
+  if (ret != NX_SUCCESS)
+  {
+      return NX_POOL_ERROR;
+  }
+
   /* Allocate the memory for IP link check thread   */
     if (tx_byte_allocate(byte_pool, (VOID **) &pointer, NX_APP_THREAD_STACK_SIZE, TX_NO_WAIT) != TX_SUCCESS)
     {
@@ -283,7 +319,7 @@ static VOID nx_app_thread_entry (ULONG thread_input)
 
 		// create webserver
 		ret = nx_web_http_server_create(&httpServer, "HTTP server", &NetXDuoEthIpInstance, HTTP_SERVER_PORT,
-				&sdio_disk, (VOID *) httpServerStack, 2*NX_APP_THREAD_STACK_SIZE, &NxAppPool,
+				&sdio_disk, (VOID *) httpServerStack, 2*NX_APP_THREAD_STACK_SIZE, &httpPacketPool,
 				NULL, http_request_notify);
 
 		if (ret != NX_SUCCESS)
@@ -319,9 +355,6 @@ UINT http_request_notify(NX_WEB_HTTP_SERVER *server_ptr,
                        CHAR *resource,
                        NX_PACKET *packet_ptr)
 {
-    NX_PARAMETER_NOT_USED(packet_ptr);
-    NX_PARAMETER_NOT_USED(server_ptr);
-
      if (!(request_type == NX_WEB_HTTP_SERVER_GET_REQUEST || request_type == NX_WEB_HTTP_SERVER_POST_REQUEST))
     {
     	 return NX_SUCCESS;
@@ -333,27 +366,160 @@ UINT http_request_notify(NX_WEB_HTTP_SERVER *server_ptr,
         return NX_SUCCESS;
     }
 
-    if (memcmp(resource, "/LED", 4) == 0)
+    if ((request_type == NX_WEB_HTTP_SERVER_GET_REQUEST) && (strcmp(resource, "/data") == 0))
     {
-    	if (resource[4] == '1')
-    	{
-    		// button LED1 pressed
-    	}
+        return http_send_telemetry(server_ptr, packet_ptr);
+    }
 
-    	if (resource[4] == '2')
-    	{
-    		// button LED2 pressed
-    	}
-
-    	if (resource[4] == '3')
-		{
-    		// button LED3 pressed
-		}
-
-    	return NX_SUCCESS;
+    if (strcmp(resource, "/pid") == 0)
+    {
+        return http_handle_pid(server_ptr, request_type, packet_ptr);
     }
 
     return NX_SUCCESS;
+}
+
+/**
+ * @brief  Answers GET /data?since=N with the telemetry samples newer than N.
+ *
+ * Response body (application/octet-stream) is an array of little-endian
+ * int32: the seq of the first sample, then three values per sample
+ * (actual_deg, requested_deg, pwm_permille), see telemetry.h. Without since,
+ * or when since is not kept anymore, the whole history is returned.
+ */
+static UINT http_send_telemetry(NX_WEB_HTTP_SERVER *server_ptr, NX_PACKET *request_ptr)
+{
+    CHAR  text[16];
+    ULONG since = 0;
+    ULONG first_seq;
+    UINT  count;
+
+    if (http_query_get(request_ptr, "since=", text, sizeof(text)) == NX_SUCCESS)
+    {
+        since = strtoul(text, NULL, 10);
+    }
+
+    count = telemetry_read(since, telemetryResponse.samples, &first_seq);
+    telemetryResponse.first_seq = (INT) first_seq;
+
+    return http_send_response(server_ptr, NX_WEB_HTTP_STATUS_OK, &telemetryResponse,
+            sizeof(telemetryResponse.first_seq) + count * sizeof(telemetry_sample_t));
+}
+
+/**
+ * @brief  Reads one gain of POST /pid, e.g. prefix "kp=" for ?kp=1.5.
+ *
+ * @retval NX_SUCCESS  *gain holds the value.
+ * @retval other       The parameter is missing or is not a number.
+ */
+static UINT http_query_gain(NX_PACKET *request_ptr, const CHAR *prefix, float *gain)
+{
+    CHAR  text[24];
+    CHAR *end;
+
+    if ((http_query_get(request_ptr, prefix, text, sizeof(text)) != NX_SUCCESS) || (text[0] == '\0'))
+    {
+        return NX_WEB_HTTP_NOT_FOUND;
+    }
+
+    *gain = strtof(text, &end);
+    return (*end == '\0') ? NX_SUCCESS : NX_WEB_HTTP_ERROR;
+}
+
+/**
+ * @brief  GET /pid returns the PID gains, POST /pid?kp=..&ki=..&kd=.. sets them.
+ *
+ * POST needs all three gains, finite and >= 0, otherwise it answers
+ * 400 Bad Request and changes nothing. Every answer (also 400) carries the
+ * gains the board holds after the request: three little-endian float32 (kp, ki, kd).
+ */
+static UINT http_handle_pid(NX_WEB_HTTP_SERVER *server_ptr, UINT request_type, NX_PACKET *request_ptr)
+{
+    pid_params_t params;
+    CHAR        *status = NX_WEB_HTTP_STATUS_OK;
+
+    if ((request_type == NX_WEB_HTTP_SERVER_POST_REQUEST)
+        && ((http_query_gain(request_ptr, "kp=", &params.kp) != NX_SUCCESS)
+            || (http_query_gain(request_ptr, "ki=", &params.ki) != NX_SUCCESS)
+            || (http_query_gain(request_ptr, "kd=", &params.kd) != NX_SUCCESS)
+            || (pid_params_set(&params) != TX_SUCCESS)))
+    {
+        status = NX_WEB_HTTP_STATUS_BAD_REQUEST;
+    }
+
+    pid_params_get(&params);
+    return http_send_response(server_ptr, status, &params, sizeof(params));
+}
+
+/**
+ * @brief  Sends a whole binary response from the request notify callback:
+ *         the header, then the body in pieces of HTTP_RESPONSE_PIECE_SIZE.
+ *
+ * @return  NX_WEB_HTTP_CALLBACK_COMPLETED once the header is sent, when sending
+ *          the body fails, the client gets a short body and simply asks again.
+ *          Any other value (nothing sent yet) makes the server answer 500.
+ */
+static UINT http_send_response(NX_WEB_HTTP_SERVER *server_ptr, CHAR *status, const VOID *body, UINT body_size)
+{
+    const UCHAR *data = body;
+    NX_PACKET   *header_ptr;
+    UINT         offset;
+    UINT         length;
+    UINT         ret;
+
+    ret = nx_web_http_server_callback_generate_response_header(server_ptr, &header_ptr, status,
+            body_size, "application/octet-stream", "Cache-Control: no-store\r\n");
+    if (ret != NX_SUCCESS)
+    {
+        return ret;
+    }
+
+    ret = nx_web_http_server_callback_packet_send(server_ptr, header_ptr);
+    if (ret != NX_SUCCESS)
+    {
+        nx_packet_release(header_ptr);
+        return ret;
+    }
+
+    for (offset = 0; (offset < body_size) && (ret == NX_SUCCESS); offset += length)
+    {
+        length = body_size - offset;
+        if (length > HTTP_RESPONSE_PIECE_SIZE)
+        {
+            length = HTTP_RESPONSE_PIECE_SIZE;
+        }
+
+        /* Waits for a free packet of the HTTP pool, releases it on failure. */
+        ret = nx_web_http_server_callback_data_send(server_ptr, (VOID *) &data[offset], length);
+    }
+
+    return NX_WEB_HTTP_CALLBACK_COMPLETED;
+}
+
+/**
+ * @brief  Finds the query parameter starting with prefix (e.g. "since=")
+ *         and copies the rest of it to value.
+ *
+ * @retval NX_SUCCESS             value holds the text after prefix.
+ * @retval NX_WEB_HTTP_NOT_FOUND  No such parameter.
+ */
+static UINT http_query_get(NX_PACKET *request_ptr, const CHAR *prefix, CHAR *value, UINT value_size)
+{
+    CHAR query[32];
+    UINT query_size;
+    UINT prefix_length = strlen(prefix);
+    UINT i;
+
+    for (i = 0; nx_web_http_server_query_get(request_ptr, i, query, &query_size, sizeof(query) - 1) == NX_SUCCESS; i++)
+    {
+        if ((strncmp(query, prefix, prefix_length) == 0) && ((query_size - prefix_length) < value_size))
+        {
+            strcpy(value, &query[prefix_length]);
+            return NX_SUCCESS;
+        }
+    }
+
+    return NX_WEB_HTTP_NOT_FOUND;
 }
 
 VOID ipLinkCheckEntry(ULONG ini)

@@ -1,8 +1,8 @@
 #include "motor_driver.h"
 #include "main.h" /* to get TIM2 from HAL */
 
-static INT motor_pwm;
-static UINT motor_initialized;
+static INT motor_pwm = 0;
+static UINT motor_initialized = TX_FALSE;
 
 
 UINT motor_driver_initialize(VOID)
@@ -77,11 +77,11 @@ VOID motor_driver_self_test(VOID)
     printf("Motor driver self test\n");
     printf("Rotating to positive side\n");
     motor_driver_output(100);
-    tx_thread_sleep(150); // 1,5s
+    tx_thread_sleep(APP_TICKS_PER_SECOND * 3 / 2); // 1,5s
 
     printf("Rotating to negative side\n");
     motor_driver_output(-100);
-    tx_thread_sleep(150); // 1,5s
+    tx_thread_sleep(APP_TICKS_PER_SECOND * 3 / 2); // 1,5s
     motor_driver_output(0);
     printf("Motor driver self test finished\n");
 }

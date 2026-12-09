@@ -13,11 +13,9 @@
 #include "encoder_driver.h"
 #include "motor_driver.h"
 
-//TODO number of ticks per seconds
-#define TICKS_PER_SECOND 			(100)
 #define CONTROLLER_FREQ 			(200) //in Hz
 //#define CONTROLLER_FREQ 			(2) //in Hz; DEBUG value
-#define CONTROLLER_PERIOD_RAW		(TICKS_PER_SECOND/CONTROLLER_FREQ)
+#define CONTROLLER_PERIOD_RAW		(APP_TICKS_PER_SECOND/CONTROLLER_FREQ)
 #define CONTROLLER_PERIOD_TICKS		(CONTROLLER_PERIOD_RAW > 0 ? CONTROLLER_PERIOD_RAW : 1);
 
 // PID parameters

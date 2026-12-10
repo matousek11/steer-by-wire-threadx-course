@@ -31,29 +31,6 @@ UINT controller_initialize();
 VOID controller_thread_entry(ULONG input);
 
 /**
- * @brief Set parameters `p`, `i` and `d` of the PID controller.
- *
- * @param[in] p  Requested parameter value.
- * @param[in] i  Requested parameter value.
- * @param[in] d  Requested parameter value.
- *
- * @retval TX_SUCCESS  Parameters set successfully.
- */
-UINT controller_set_parameters(float p, float i, float d);
-
-/**
- * @brief Get value of parameters `p`, `i` and `d` of the PID controller.
- *
- * @param[out] p  Requested parameter value.
- * @param[out] i  Requested parameter value.
- * @param[out] d  Requested parameter value.
- *
- * @retval TX_PTR_ERROR  At least one parameter was null.
- * @retval TX_SUCCESS	 Parameters retrieved successfully.
- */
-UINT controller_get_parameters(float* p, float* i, float* d);
-
-/**
  * @brief Set commanded position of the regulator
  *
  * @param[in] commanded_position  Desired position in degrees.

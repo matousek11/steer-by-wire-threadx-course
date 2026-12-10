@@ -8,6 +8,7 @@
 #include "controller.h"
 
 #include <stdint.h>
+#include <stdio.h>
 #include <math.h>
 
 #include "encoder_driver.h"
@@ -16,7 +17,6 @@
 #include "telemetry.h"
 
 #define CONTROLLER_FREQ 			(200) //in Hz
-//#define CONTROLLER_FREQ 			(2) //in Hz; DEBUG value
 #define CONTROLLER_PERIOD_RAW		(APP_TICKS_PER_SECOND/CONTROLLER_FREQ)
 #define CONTROLLER_PERIOD_TICKS		(CONTROLLER_PERIOD_RAW > 0 ? CONTROLLER_PERIOD_RAW : 1)
 
@@ -115,23 +115,3 @@ VOID controller_thread_entry(ULONG input)
 VOID set_commanded_position(int32_t position) {
 	commanded_position = position;
 }
-
-//TODO status
-/*
-INT motor_power = 0; //in range +-500	; same as motor_driver_status(*pwm)
-
-uint32_t commanded_position = 0;
-uint32_t current_position = 0;	//NOTE: now signed
-
-int32_t current_error = 0;
-INT cummulative_error = 0;
-uint32_t last_error = 0;
-*/
-
-//UINT controller_terminate()
-//{
-//	//encoder driver doesn't have a termination function
-//	motor_power = 0;
-//	motor_driver_terminate();
-//	return TX_SUCCESS;
-//}

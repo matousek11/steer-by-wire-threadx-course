@@ -10,7 +10,6 @@
 
 #include "tx_api.h"
 #include <stdint.h>
-#include <stdio.h> //TEMP!!
 
 /***
  * @brief Initializes the PID controller, encoder and motor.
@@ -36,12 +35,5 @@ VOID controller_thread_entry(ULONG input);
  * @param[in] commanded_position  Desired position in degrees.
  */
 VOID set_commanded_position(int32_t commanded_position);
-
-///**
-// * @brief Terminate the driver and thread, if running.
-// *
-// * @retval TX_SUCCESS  Driver was terminated.
-// */
-//UINT controller_terminate();
 
 #endif /* INC_CONTROLLER_H_ */

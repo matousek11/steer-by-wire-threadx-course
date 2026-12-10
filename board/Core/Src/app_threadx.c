@@ -24,7 +24,6 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "main.h"
-#include "motor_driver.h"
 #include "comm_manager.h"
 #include "controller.h"
 /* USER CODE END Includes */
@@ -123,8 +122,6 @@ UINT App_ThreadX_Init(VOID *memory_ptr)
 
   /* USER CODE BEGIN App_ThreadX_Init */
   tx_trace_enable(&tracex_buffer, TRACEX_BUFFER_SIZE, 30);
-
-  motor_driver_initialize();
   /* USER CODE END App_ThreadX_Init */
 
   return ret;

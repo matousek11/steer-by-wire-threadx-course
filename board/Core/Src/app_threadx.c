@@ -38,8 +38,8 @@
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
 #define TRACEX_BUFFER_SIZE		64000
-#define TEST_MOTOR_DRIVER_STACK_SIZE 4096
-#define TEST_MOTOR_DRIVER_PRIORITY 10
+#define CONTROLLER_THREAD_STACK_SIZE	4096
+#define CONTROLLER_THREAD_PRIORITY		4
 #define COMM_MANAGER_THREAD_STACK_SIZE	4096
 #define COMM_MANAGER_THREAD_PRIORITY		5
 
@@ -60,16 +60,15 @@
 /* USER CODE BEGIN PV */
 uint8_t tracex_buffer[TRACEX_BUFFER_SIZE];
 
-TX_THREAD test_motor_driver_thread;
 TX_THREAD comm_manager_thread;
 #if !IS_SENDER_BOARD
+TX_THREAD controller_thread;
 TX_THREAD telemetry_mock_thread;
 #endif
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
 /* USER CODE BEGIN PFP */
-void test_motor_driver(ULONG init);
 #if !IS_SENDER_BOARD
 static VOID telemetry_mock_thread_entry(ULONG input);
 #endif
@@ -85,27 +84,36 @@ UINT App_ThreadX_Init(VOID *memory_ptr)
   UINT ret = TX_SUCCESS;
   /* USER CODE BEGIN App_ThreadX_MEM_POOL */
   TX_BYTE_POOL *bytePool = (TX_BYTE_POOL *) memory_ptr;
-  VOID *test_motor_pointer;
   VOID *comm_manager_pointer;
 #if !IS_SENDER_BOARD
+  VOID *controller_pointer;
   VOID *telemetry_mock_pointer;
 #endif
 
-  ret = tx_byte_allocate(bytePool, &test_motor_pointer, TEST_MOTOR_DRIVER_STACK_SIZE, TX_NO_WAIT);
+#if !IS_SENDER_BOARD
+  ret = controller_initialize();
 
   if (ret != TX_SUCCESS)
   {
     return ret;
   }
 
-  // Test motor thread
-  ret = tx_thread_create(&test_motor_driver_thread, "Motor driver thread test", test_motor_driver, 0, 
-    test_motor_pointer, TEST_MOTOR_DRIVER_STACK_SIZE, TEST_MOTOR_DRIVER_PRIORITY, TEST_MOTOR_DRIVER_PRIORITY, TX_NO_TIME_SLICE, TX_AUTO_START);
+  ret = tx_byte_allocate(bytePool, &controller_pointer, CONTROLLER_THREAD_STACK_SIZE, TX_NO_WAIT);
 
   if (ret != TX_SUCCESS)
   {
     return ret;
   }
+
+  // Controller thread create
+  ret = tx_thread_create(&controller_thread, "Controller thread", controller_thread_entry, 0,
+    controller_pointer, CONTROLLER_THREAD_STACK_SIZE, CONTROLLER_THREAD_PRIORITY, CONTROLLER_THREAD_PRIORITY, TX_NO_TIME_SLICE, TX_AUTO_START);
+
+  if (ret != TX_SUCCESS)
+  {
+    return ret;
+  }
+#endif
 
   // stack allocation for comm manager thread
   ret = tx_byte_allocate(bytePool, &comm_manager_pointer, COMM_MANAGER_THREAD_STACK_SIZE, TX_NO_WAIT);
@@ -172,17 +180,6 @@ void MX_ThreadX_Init(void)
 }
 
 /* USER CODE BEGIN 1 */
-
-void test_motor_driver(ULONG init)
-{
-  motor_driver_self_test();
-  //temp PID test
-#if !IS_SENDER_BOARD
-  controller_initialize();
-  set_commanded_position(100);
-  controller_thread_entry(0);
-#endif
-}
 
 #if !IS_SENDER_BOARD
 /**

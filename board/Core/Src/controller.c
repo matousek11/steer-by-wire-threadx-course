@@ -16,7 +16,7 @@
 #define CONTROLLER_FREQ 			(200) //in Hz
 //#define CONTROLLER_FREQ 			(2) //in Hz; DEBUG value
 #define CONTROLLER_PERIOD_RAW		(APP_TICKS_PER_SECOND/CONTROLLER_FREQ)
-#define CONTROLLER_PERIOD_TICKS		(CONTROLLER_PERIOD_RAW > 0 ? CONTROLLER_PERIOD_RAW : 1);
+#define CONTROLLER_PERIOD_TICKS		(CONTROLLER_PERIOD_RAW > 0 ? CONTROLLER_PERIOD_RAW : 1)
 
 // PID parameters
 #define DEFAULT_PARAM_P 0.5f//10.0f
@@ -30,36 +30,45 @@ float param_d;
 //stats and variables of controller
 INT motor_power = 0; //in range +-500	; same as motor_driver_status(*pwm)
 
-uint32_t commanded_position = 0;
-uint32_t current_position = 0;	//NOTE: now signed
+int32_t commanded_position = 0; //in degrees
+int32_t current_position = 0; //in degrees
 
 int32_t current_error = 0;
-INT cummulative_error = 0;
-uint32_t last_error = 0;
+float integral_term = 0.0f; //already multiplied by param_i, limited to prevent windup
+int32_t last_error = 0;
 
 //time
 ULONG next_wakeup;
 ULONG now;
 
-static UINT controller_initialized = TX_FALSE; //TODO check initialisation?
-
-//TODO check return values
+static UINT controller_initialized = TX_FALSE;
 
 UINT controller_initialize()
 {
-	//	UINT ret;
-	encoder_driver_initialize();
-	motor_driver_initialize();
+	UINT ret;
+	ret = encoder_driver_initialize();
+	if (ret != TX_SUCCESS) {
+		return ret;
+	}
+	ret = motor_driver_initialize();
+	if (ret != TX_SUCCESS) {
+		return ret;
+	}
+	ret = controller_set_parameters(DEFAULT_PARAM_P, DEFAULT_PARAM_I, DEFAULT_PARAM_D);
+	if (ret != TX_SUCCESS) {
+		return ret;
+	}
 	controller_initialized = TX_TRUE;
-	return controller_set_parameters(DEFAULT_PARAM_P, DEFAULT_PARAM_I, DEFAULT_PARAM_D);
+	return TX_SUCCESS;
 }
 
 
-UINT controller_thread_entry(ULONG input)
+VOID controller_thread_entry(ULONG input)
 {
-	//TODO if not initialised, print error & wait?
+	TX_PARAMETER_NOT_USED(input);
 	if (controller_initialized != TX_TRUE) {
-		return TX_NOT_AVAILABLE;
+		printf("Controller not initialized\n");
+		return;
 	}
 	//setup
 	next_wakeup = tx_time_get();
@@ -67,23 +76,26 @@ UINT controller_thread_entry(ULONG input)
 	{
 		ULONG loop_start = tx_time_get(); //used only for debugging loop execution time
 		//DEBUG print:
-//		printf("motor=%d, error: curr=%ld, cummulative=%d; current_pos=%d\n", motor_power, current_error, cummulative_error, (int16_t)current_position);
+//		printf("motor=%d, error: curr=%ld, integral=%f; current_pos=%ld\n", motor_power, current_error, integral_term, current_position);
 
 		//update current position
-		/*ret =*/ encoder_driver_get_native(&current_position);
+		/*ret =*/ encoder_driver_get_degrees(&current_position);
 
 		//update commanded position
 		;//TODO
 
 		//calculate power
 		last_error = current_error;
-		current_error = ((int32_t)commanded_position) - (int16_t)current_position;
-		cummulative_error += current_error;
-		float power = param_p*current_error + param_i*cummulative_error + param_d*(current_error - last_error);
-		motor_power = round(power);
+		current_error = commanded_position - current_position;
+		integral_term += param_i*(float)current_error;
+		integral_term = integral_term > MOTOR_PWM_MAX/10 ? MOTOR_PWM_MAX/10 : integral_term;
+		integral_term = integral_term < -MOTOR_PWM_MAX/10 ? -MOTOR_PWM_MAX/10 : integral_term;
+		float power = param_p*(float)current_error + integral_term + param_d*(float)(current_error - last_error);
 
-		motor_power = motor_power > MOTOR_PWM_MAX/10 ? MOTOR_PWM_MAX/10 : motor_power;
-		motor_power = motor_power < -MOTOR_PWM_MAX/10 ? -MOTOR_PWM_MAX/10 : motor_power;
+		//limit before conversion to INT, too big float would overflow it
+		power = power > MOTOR_PWM_MAX/10 ? MOTOR_PWM_MAX/10 : power;
+		power = power < -MOTOR_PWM_MAX/10 ? -MOTOR_PWM_MAX/10 : power;
+		motor_power = (INT)roundf(power);
 
 		//run motor
 		motor_driver_output(motor_power);
@@ -102,7 +114,6 @@ UINT controller_thread_entry(ULONG input)
             next_wakeup = now;
         }
 	}
-	return TX_SUCCESS;
 }
 
 UINT controller_set_parameters(float p, float i, float d)
@@ -128,7 +139,7 @@ UINT controller_get_parameters(float* p, float* i, float* d)
 	return TX_SUCCESS;
 }
 
-VOID set_commanded_position(UINT position) {
+VOID set_commanded_position(int32_t position) {
 	commanded_position = position;
 }
 

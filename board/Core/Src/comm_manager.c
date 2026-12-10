@@ -14,7 +14,7 @@ VOID comm_manager_thread_entry(ULONG input)
     ULONG now;
     ULONG loop_start;
 #if IS_SENDER_BOARD
-    uint32_t angle;
+    int32_t angle;
 #else
     /* last valid angle, kept when nothing new arrives */
     INT requested_angle = 0;

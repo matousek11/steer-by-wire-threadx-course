@@ -9,12 +9,14 @@
 #define INC_CONTROLLER_H_
 
 #include "tx_api.h"
+#include <stdint.h>
 #include <stdio.h> //TEMP!!
 
 /***
  * @brief Initializes the PID controller, encoder and motor.
  *
  * @retval TX_SUCCESS  Driver was initialized.
+ * @retval other	   Error of encoder or motor initialization.
  */
 UINT controller_initialize();
 
@@ -22,10 +24,11 @@ UINT controller_initialize();
  * @brief  Entry function of the controller thread.
  *
  * Runs PID controller forever. Create it from App_ThreadX_Init() with tx_thread_create().
+ * Ends when controller_initialize() was not successful before.
  *
  * @param[in] input  Not used.
  */
-UINT controller_thread_entry(ULONG input);
+VOID controller_thread_entry(ULONG input);
 
 /**
  * @brief Set parameters `p`, `i` and `d` of the PID controller.
@@ -53,9 +56,9 @@ UINT controller_get_parameters(float* p, float* i, float* d);
 /**
  * @brief Set commanded position of the regulator
  *
- * @param[in] commanded_position  Desired position.
+ * @param[in] commanded_position  Desired position in degrees.
  */
-VOID set_commanded_position(UINT commanded_position);
+VOID set_commanded_position(int32_t commanded_position);
 
 ///**
 // * @brief Terminate the driver and thread, if running.

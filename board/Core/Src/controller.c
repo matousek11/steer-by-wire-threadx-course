@@ -13,11 +13,17 @@
 #include "encoder_driver.h"
 #include "motor_driver.h"
 #include "pid_params.h"
+#include "telemetry.h"
 
 #define CONTROLLER_FREQ 			(200) //in Hz
 //#define CONTROLLER_FREQ 			(2) //in Hz; DEBUG value
 #define CONTROLLER_PERIOD_RAW		(APP_TICKS_PER_SECOND/CONTROLLER_FREQ)
 #define CONTROLLER_PERIOD_TICKS		(CONTROLLER_PERIOD_RAW > 0 ? CONTROLLER_PERIOD_RAW : 1)
+
+//web page graphs expect one telemetry sample per TELEMETRY_SAMPLE_PERIOD_MS
+#if (1000 / CONTROLLER_FREQ) != TELEMETRY_SAMPLE_PERIOD_MS
+#error "CONTROLLER_FREQ does not match TELEMETRY_SAMPLE_PERIOD_MS"
+#endif
 
 //stats and variables of controller
 INT motor_power = 0; //in range +-500	; same as motor_driver_status(*pwm)
@@ -88,6 +94,7 @@ VOID controller_thread_entry(ULONG input)
 
 		//run motor
 		motor_driver_output(motor_power);
+		telemetry_push(current_position, commanded_position, motor_power);
 
 		//wait
 		next_wakeup += CONTROLLER_PERIOD_TICKS;

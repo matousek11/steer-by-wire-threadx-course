@@ -47,7 +47,7 @@ extern "C" {
 
 #define FX_APP_MEM_POOL_SIZE                     (50*1024)
 
-#define NX_APP_MEM_POOL_SIZE                     (100*1024)
+#define NX_APP_MEM_POOL_SIZE                     (120*1024)
 
 /* USER CODE BEGIN EC */
 

@@ -26,6 +26,7 @@
 #include "main.h"
 #include "motor_driver.h"
 #include "comm_manager.h"
+#include "controller.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -140,6 +141,12 @@ void MX_ThreadX_Init(void)
 void test_motor_driver(ULONG init)
 {
   motor_driver_self_test();
+  //temp PID test
+#if !IS_SENDER_BOARD
+  controller_initialize();
+  set_commanded_position(100);
+  controller_thread_entry(0);
+#endif
 }
 
 /* USER CODE END 1 */

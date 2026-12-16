@@ -36,7 +36,7 @@ UINT encoder_driver_get_native(uint32_t *position);
 * @retval TX_SUCCESS        Value retrieved successfully.
 * @retval TX_PTR_ERROR  	Passed pointer was NULL.
 */
-UINT encoder_driver_get_degrees(uint32_t *position);
+UINT encoder_driver_get_degrees(int32_t *position);
 
 /**
 * @brief  Sets encoder position in native steps.

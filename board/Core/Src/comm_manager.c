@@ -1,6 +1,7 @@
 #include "comm_manager.h"
 #include "udp_link.h"
 #include "encoder_driver.h"
+#include "controller.h"
 #include "main.h"
 #include <stdio.h>
 
@@ -14,7 +15,7 @@ VOID comm_manager_thread_entry(ULONG input)
     ULONG now;
     ULONG loop_start;
 #if IS_SENDER_BOARD
-    uint32_t angle;
+    int32_t angle;
 #else
     /* last valid angle, kept when nothing new arrives */
     INT requested_angle = 0;
@@ -37,7 +38,6 @@ VOID comm_manager_thread_entry(ULONG input)
         return;
     }
 #endif
-    /* Control algorithm is going to be initialized here when IS_SENDER_BOARD = 0 */
 
     next_wakeup = tx_time_get();
 
@@ -63,7 +63,7 @@ VOID comm_manager_thread_entry(ULONG input)
         ret = udp_link_receive_angle(&requested_angle);
         if (ret == NX_SUCCESS)
         {
-            /* New requested angle is in requested_angle (PID goes here later). */
+            set_commanded_position(requested_angle);
         }
         else if (ret != NX_NO_PACKET)
         {

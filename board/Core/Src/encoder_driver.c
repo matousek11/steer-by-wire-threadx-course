@@ -25,7 +25,7 @@ UINT encoder_driver_get_native(uint32_t *position)
 	return TX_SUCCESS;
 }
 
-UINT encoder_driver_get_degrees(uint32_t *position)
+UINT encoder_driver_get_degrees(int32_t *position)
 {
 	UINT ret;
 	uint32_t pos_native;
@@ -36,7 +36,7 @@ UINT encoder_driver_get_degrees(uint32_t *position)
 	}
 
 	ret = encoder_driver_get_native(&pos_native);
-	*position = pos_native * 360 / ENCODER_STEPS;
+	*position = (int16_t)pos_native * 360 / ENCODER_STEPS;
 	return ret;
 }
 

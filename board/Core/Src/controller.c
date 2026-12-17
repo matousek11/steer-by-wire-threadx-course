@@ -83,6 +83,13 @@ VOID controller_thread_entry(ULONG input)
 		//calculate power
 		last_error = current_error;
 		current_error = commanded_position - current_position;
+		//encoder counter overflow on one board: take the shorter way, do not rotate whole range back
+		if (current_error > ENCODER_RANGE_DEG/2) {
+			current_error -= ENCODER_RANGE_DEG;
+		}
+		if (current_error < -ENCODER_RANGE_DEG/2) {
+			current_error += ENCODER_RANGE_DEG;
+		}
 		integral_term += params.ki*(float)current_error;
 		integral_term = integral_term > MOTOR_PWM_MAX/10 ? MOTOR_PWM_MAX/10 : integral_term;
 		integral_term = integral_term < -MOTOR_PWM_MAX/10 ? -MOTOR_PWM_MAX/10 : integral_term;

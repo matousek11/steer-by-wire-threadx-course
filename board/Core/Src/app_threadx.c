@@ -49,11 +49,11 @@
 
 /* Private variables ---------------------------------------------------------*/
 /* USER CODE BEGIN PV */
-uint8_t tracex_buffer[TRACEX_BUFFER_SIZE];
+static uint8_t tracex_buffer[TRACEX_BUFFER_SIZE];
 
-TX_THREAD comm_manager_thread;
+static TX_THREAD comm_manager_thread;
 #if !IS_SENDER_BOARD
-TX_THREAD controller_thread;
+static TX_THREAD controller_thread;
 #endif
 /* USER CODE END PV */
 

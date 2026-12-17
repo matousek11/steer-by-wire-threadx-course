@@ -8,7 +8,7 @@
 (function () {
     'use strict';
 
-    var POLL_PERIOD_MS = 100;
+    var POLL_PERIOD_MS = 75;
     var SAMPLE_PERIOD_S = 0.005; // TELEMETRY_SAMPLE_PERIOD_MS
     var WINDOW_SAMPLES = 2048; // TELEMETRY_BUFFER_SIZE
 

@@ -15,10 +15,10 @@
 
 #include "tx_api.h"
 
-/* Gains after start, all zero keeps the motor still until someone tunes it. */
-#define PID_PARAMS_DEFAULT_KP    0.0f
+/* Gains after start, tuned on the real motor. */
+#define PID_PARAMS_DEFAULT_KP    3.5f
 #define PID_PARAMS_DEFAULT_KI    0.0f
-#define PID_PARAMS_DEFAULT_KD    0.0f
+#define PID_PARAMS_DEFAULT_KD    10.0f
 
 /**
  * Gains of the PID controller. It is also the wire format of /pid,

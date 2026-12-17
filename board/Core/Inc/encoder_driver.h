@@ -11,6 +11,10 @@
 #include "main.h"
 #include "tx_api.h"
 
+#define ENCODER_STEPS 256
+//16-bit counter overflows after 65536 steps, position in degrees then jumps by this value
+#define ENCODER_RANGE_DEG (65536 * 360 / ENCODER_STEPS)
+
 /**
 * @brief Prepares encoder driver for operation.
 *

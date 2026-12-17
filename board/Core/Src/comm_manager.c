@@ -6,7 +6,7 @@
 #include <stdio.h>
 
 /* Loop period in ThreadX ticks (50 ms). */
-#define COMM_MANAGER_LOOP_PERIOD         (APP_TICKS_PER_SECOND / 20)
+#define COMM_MANAGER_LOOP_PERIOD         (APP_TICKS_PER_SECOND / 35)
 
 VOID comm_manager_thread_entry(ULONG input)
 {

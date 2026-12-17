@@ -7,10 +7,10 @@
 
 #include "encoder_driver.h"
 
-#define ENCODER_STEPS 256
 
 UINT encoder_driver_initialize()
 {
+	TIM1->CNT = 0;
 	return TX_SUCCESS;
 }
 

@@ -10,6 +10,7 @@
 
 UINT encoder_driver_initialize()
 {
+	TIM1->CNT = 0;
 	return TX_SUCCESS;
 }
 

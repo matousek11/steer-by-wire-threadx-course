@@ -91,13 +91,13 @@ VOID controller_thread_entry(ULONG input)
 			current_error += ENCODER_RANGE_DEG;
 		}
 		integral_term += params.ki*(float)current_error;
-		integral_term = integral_term > MOTOR_PWM_MAX/10 ? MOTOR_PWM_MAX/10 : integral_term;
-		integral_term = integral_term < -MOTOR_PWM_MAX/10 ? -MOTOR_PWM_MAX/10 : integral_term;
+		integral_term = integral_term > MOTOR_PWM_MAX ? MOTOR_PWM_MAX : integral_term;
+		integral_term = integral_term < -MOTOR_PWM_MAX ? -MOTOR_PWM_MAX : integral_term;
 		float power = params.kp*(float)current_error + integral_term + params.kd*(float)(current_error - last_error);
 
 		//limit before conversion to INT, too big float would overflow it
-		power = power > MOTOR_PWM_MAX/10 ? MOTOR_PWM_MAX/10 : power;
-		power = power < -MOTOR_PWM_MAX/10 ? -MOTOR_PWM_MAX/10 : power;
+		power = power > MOTOR_PWM_MAX ? MOTOR_PWM_MAX : power;
+		power = power < -MOTOR_PWM_MAX ? -MOTOR_PWM_MAX : power;
 		motor_power = (INT)roundf(power);
 
 		//close enough to target: stop motor and drop integral, so it does not kick when error grows again

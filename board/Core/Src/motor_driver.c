@@ -17,8 +17,6 @@ UINT motor_driver_initialize(VOID)
 
 UINT motor_driver_output(INT pwm)
 {
-    TX_INTERRUPT_SAVE_AREA
-
     if (motor_initialized != TX_TRUE)
     {
         return TX_NOT_AVAILABLE;
@@ -27,7 +25,6 @@ UINT motor_driver_output(INT pwm)
     pwm = pwm > MOTOR_PWM_MAX ? MOTOR_PWM_MAX : pwm;
     pwm = pwm < -MOTOR_PWM_MAX ? -MOTOR_PWM_MAX : pwm;
 
-    TX_DISABLE
     if (pwm >= 0)
     {
         TIM2->CCR3 = 0;
@@ -35,12 +32,11 @@ UINT motor_driver_output(INT pwm)
     }
     else
     {
-        TIM2->CCR3 = -pwm;
         TIM2->CCR4 = 0;
+        TIM2->CCR3 = -pwm;
     }
 
     motor_pwm = pwm;
-    TX_RESTORE
 
     return TX_SUCCESS;
 }

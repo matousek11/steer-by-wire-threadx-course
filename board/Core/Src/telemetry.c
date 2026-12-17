@@ -12,7 +12,7 @@
 static telemetry_sample_t telemetry_buffer[TELEMETRY_BUFFER_SIZE];
 
 /* seq of the newest stored sample, 0 = nothing stored yet. */
-static ULONG telemetry_latest_seq;
+static ULONG telemetry_latest_seq = 0;
 
 VOID telemetry_push(INT actual_deg, INT requested_deg, INT pwm_raw)
 {

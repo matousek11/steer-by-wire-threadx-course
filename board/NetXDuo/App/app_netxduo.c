@@ -64,16 +64,18 @@ TX_THREAD      NxAppThread;
 NX_PACKET_POOL NxAppPool;
 NX_IP          NetXDuoEthIpInstance;
 /* USER CODE BEGIN PV */
-TX_THREAD ipLinkCheckThread;
-NX_FTP_SERVER ftpServer;
-CHAR *ftpServerStack;
+static TX_THREAD ipLinkCheckThread;
+#if !IS_SENDER_BOARD
+static NX_FTP_SERVER ftpServer;
+static CHAR *ftpServerStack;
+#endif
 
 extern TX_SEMAPHORE sdMountDone;
 extern FX_MEDIA        sdio_disk;
 
-NX_WEB_HTTP_SERVER httpServer;
-CHAR *httpServerStack;
-NX_PACKET_POOL httpPacketPool;
+static NX_WEB_HTTP_SERVER httpServer;
+static CHAR *httpServerStack;
+static NX_PACKET_POOL httpPacketPool;
 
 /* Body of one /data response, filled from the telemetry (only the HTTP server thread uses it). */
 static struct
@@ -302,7 +304,7 @@ static VOID nx_app_thread_entry (ULONG thread_input)
 	if (ret == TX_SUCCESS)
 	{
 #if !IS_SENDER_BOARD
-		// FTP server runs only on the sender board, its priority is NX_FTP_SERVER_PRIORITY (nx_user.h)
+		// FTP server runs only on the receiver board, its priority is NX_FTP_SERVER_PRIORITY (nx_user.h)
 		ret =  nx_ftp_server_create(&ftpServer, "FTP Server Instance", &NetXDuoEthIpInstance,
 										  &sdio_disk, ftpServerStack, 2*NX_APP_THREAD_STACK_SIZE, &NxAppPool,
 										  ftpLogin, ftpLogout);

@@ -26,18 +26,18 @@
 #endif
 
 //stats and variables of controller
-INT motor_power = 0; //in range +-500	; same as motor_driver_status(*pwm)
+static INT motor_power = 0; //in range +-500	; same as motor_driver_status(*pwm)
 
-int32_t commanded_position = 0; //in degrees
-int32_t current_position = 0; //in degrees
+static int32_t commanded_position = 0; //in degrees
+static int32_t current_position = 0; //in degrees
 
-int32_t current_error = 0;
-float integral_term = 0.0f; //already multiplied by ki, limited to prevent windup
-int32_t last_error = 0;
+static int32_t current_error = 0;
+static float integral_term = 0.0f; //already multiplied by ki, limited to prevent windup
+static int32_t last_error = 0;
 
 //time
-ULONG next_wakeup;
-ULONG now;
+static ULONG next_wakeup;
+static ULONG now;
 
 static UINT controller_initialized = TX_FALSE;
 

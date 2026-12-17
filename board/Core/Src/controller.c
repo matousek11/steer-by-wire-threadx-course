@@ -19,6 +19,7 @@
 #define CONTROLLER_FREQ 			(200) //in Hz
 #define CONTROLLER_PERIOD_RAW		(APP_TICKS_PER_SECOND/CONTROLLER_FREQ)
 #define CONTROLLER_PERIOD_TICKS		(CONTROLLER_PERIOD_RAW > 0 ? CONTROLLER_PERIOD_RAW : 1)
+#define CONTROLLER_DEADBAND_DEG		(1) //motor is stopped when error is within +- this value
 
 //web page graphs expect one telemetry sample per TELEMETRY_SAMPLE_PERIOD_MS
 #if (1000 / CONTROLLER_FREQ) != TELEMETRY_SAMPLE_PERIOD_MS
@@ -91,6 +92,12 @@ VOID controller_thread_entry(ULONG input)
 		power = power > MOTOR_PWM_MAX/10 ? MOTOR_PWM_MAX/10 : power;
 		power = power < -MOTOR_PWM_MAX/10 ? -MOTOR_PWM_MAX/10 : power;
 		motor_power = (INT)roundf(power);
+
+		//close enough to target: stop motor and drop integral, so it does not kick when error grows again
+		if (current_error >= -CONTROLLER_DEADBAND_DEG && current_error <= CONTROLLER_DEADBAND_DEG) {
+			integral_term = 0.0f;
+			motor_power = 0;
+		}
 
 		//run motor
 		motor_driver_output(motor_power);
